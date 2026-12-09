@@ -1,15 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/index.py": {
+    "server.py": {
       "maxDuration": 30,
-      "includeFiles": "{static/**,data/**,server.py,yahoo_client.py,analytics.py}"
+      "includeFiles": "{static/**,data/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index.py"
-    }
-  ]
+  }
 }

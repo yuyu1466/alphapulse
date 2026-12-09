@@ -48,8 +48,8 @@ uvicorn server:app --reload --port 8000
 ## Vercel へのデプロイ
 
 1. このリポジトリを Vercel にインポート
-2. Framework Preset は `Other` のまま Deploy（環境変数・APIキー不要）
-3. `vercel.json` により `api/index.py` が FastAPI を配信します
+2. Framework Preset は自動検出された `FastAPI` のまま Deploy（環境変数・APIキー不要）
+3. `server.py` が FastAPI エントリーポイントとして自動配信されます
 
 ## 初期キャッシュの更新（任意）
 
