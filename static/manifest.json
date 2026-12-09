@@ -1,0 +1,20 @@
+{
+  "name": "AlphaPulse — 日米株価リアルタイム分析",
+  "short_name": "AlphaPulse",
+  "description": "スマホブラウザから完全リアルタイム検索できる日米株価分析・バックテスト・ポートフォリオ最適化Webアプリ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B0F14",
+  "theme_color": "#0B0F14",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

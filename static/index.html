@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0F14" />
+  <meta name="description" content="APIキー不要・スマホ最適化の日米株価リアルタイム分析Webアプリ AlphaPulse。銘柄診断・目的別ランキング・相関マップ・ATR資金管理・バックテスト・効率的フロンティア最適化を1つに。" />
+  <title>AlphaPulse — 日米株価リアルタイム分析</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Sticky Header + Market Bar -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand" id="brandHome" title="AlphaPulse トップへ">
+        <img src="/static/icon.svg" alt="AlphaPulse" class="brand-mark" />
+        <span>AlphaPulse</span>
+        <span class="brand-tag">LIVE</span>
+      </div>
+
+      <nav class="desktop-nav" aria-label="メインナビゲーション">
+        <button class="nav-btn active" data-tab="diagnose" id="dNavDiagnose">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          銘柄診断
+        </button>
+        <button class="nav-btn" data-tab="discover" id="dNavDiscover">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          さがす・比較
+        </button>
+        <button class="nav-btn" data-tab="simulate" id="dNavSimulate">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-7"/></svg>
+          シミュレーション
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="icon-btn" id="refreshAllBtn" title="最新データを再取得" aria-label="最新データを再取得">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="ダーク/ライトテーマ切替" aria-label="テーマ切替">
+          <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+          <svg id="themeIconMoon" style="display:none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Market Ticker Bar: Nikkei, S&P500, USD/JPY, VIX -->
+    <div class="market-bar-wrap">
+      <div class="market-bar" id="marketBar" aria-label="主要相場バー">
+        <div class="market-item"><span class="m-label">日経平均</span><span class="m-price num">---</span></div>
+        <div class="market-item"><span class="m-label">S&amp;P500</span><span class="m-price num">---</span></div>
+        <div class="market-item"><span class="m-label">USD/JPY</span><span class="m-price num">---</span></div>
+        <div class="market-item"><span class="m-label">VIX</span><span class="m-price num">---</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ================================================================
+         TAB 1: 銘柄診断 (Stock Diagnosis)
+         ================================================================ -->
+    <section class="tab-panel active" id="tab-diagnose" aria-label="銘柄診断">
+      <!-- Real-Time Search -->
+      <div class="search-section">
+        <form class="search-box" id="searchForm" autocomplete="off">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input
+            type="text"
+            id="stockSearchInput"
+            placeholder="銘柄検索（例: 7203, トヨタ, AAPL, NVDA, VOO, BTC）"
+            aria-label="銘柄リアルタイム検索"
+          />
+          <button type="submit" class="btn btn-primary btn-sm" id="stockSearchBtn">診断</button>
+        </form>
+        <div class="search-dropdown" id="searchDropdown" role="listbox"></div>
+
+        <div class="quick-chips" id="quickChips">
+          <button class="chip" data-sym="7203.T">7203 トヨタ</button>
+          <button class="chip" data-sym="6758.T">6758 ソニー</button>
+          <button class="chip" data-sym="8306.T">8306 三菱UFJ</button>
+          <button class="chip" data-sym="8035.T">8035 東エレク</button>
+          <button class="chip" data-sym="AAPL">AAPL</button>
+          <button class="chip" data-sym="NVDA">NVDA</button>
+          <button class="chip" data-sym="VOO">VOO</button>
+          <button class="chip" data-sym="BTC-USD">BTC</button>
+        </div>
+      </div>
+
+      <!-- Hero & 3-Second Verdict -->
+      <article class="card stock-hero" id="stockHeroCard">
+        <div class="hero-top">
+          <div>
+            <div class="stock-title-row">
+              <h1 class="stock-name" id="heroName">読み込み中...</h1>
+              <span class="badge badge-jp mono" id="heroSymbol">7203.T</span>
+              <span class="badge badge-neutral" id="heroMarket">JP</span>
+            </div>
+            <div class="stock-meta" id="heroMeta">—</div>
+          </div>
+          <button class="fav-btn" id="heroFavBtn" title="お気に入り登録" aria-label="お気に入り登録">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+        </div>
+
+        <div class="hero-price-row">
+          <div class="hero-price num" id="heroPrice">---</div>
+          <div class="hero-change num pill-neutral" id="heroChange">---</div>
+        </div>
+
+        <div class="hero-substats">
+          <span id="heroMcap">時価総額: —</span>
+          <span id="heroSource" class="card-sub"></span>
+          <div class="range52-wrap" id="heroRange52" style="display:none">
+            <span class="num" id="r52Low">—</span>
+            <div class="range52-track"><div class="range52-dot" id="r52Dot" style="left:50%"></div></div>
+            <span class="num" id="r52High">—</span>
+          </div>
+        </div>
+
+        <!-- 3-Second Verdict -->
+        <div class="verdict-box" id="verdictBox">
+          <div class="verdict-score-ring pill-neutral" id="verdictRing">
+            <span class="verdict-score-num num" id="verdictScore">--</span>
+            <span class="verdict-score-lbl" id="verdictGrade">総合</span>
+          </div>
+          <div class="verdict-body">
+            <div class="verdict-head-row">
+              <span class="verdict-label" id="verdictLabel">分析中...</span>
+              <span class="badge badge-neutral">3秒総合判定</span>
+            </div>
+            <p class="verdict-text" id="verdictHeadline">最新データを読み込み、財務とチャートから判定しています。</p>
+            <div class="subscore-strip" id="subscoreStrip"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Candlestick + MA Chart + Collapsible Advanced Technicals -->
+      <article class="card">
+        <div class="chart-toolbar">
+          <h2 class="card-title">価格チャート</h2>
+          <div class="seg-group" id="rangeSelector">
+            <button class="seg-btn" data-range="1mo">1M</button>
+            <button class="seg-btn" data-range="3mo">3M</button>
+            <button class="seg-btn" data-range="6mo">6M</button>
+            <button class="seg-btn active" data-range="1y">1Y</button>
+            <button class="seg-btn" data-range="3y">3Y</button>
+            <button class="seg-btn" data-range="5y">5Y</button>
+          </div>
+        </div>
+
+        <div class="signal-strip" id="techSignalStrip"></div>
+
+        <div class="chart-canvas-wrap">
+          <div class="chart-hud num" id="mainChartHud">チャート上をなぞると詳細価格を表示</div>
+          <canvas id="mainChartCanvas"></canvas>
+        </div>
+
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:var(--accent)"></i>25日移動平均</span>
+          <span><i class="legend-dot" style="background:var(--warn)"></i>75日移動平均</span>
+          <span><i class="legend-dot" style="background:var(--bull)"></i>陽線</span>
+          <span><i class="legend-dot" style="background:var(--bear)"></i>陰線</span>
+        </div>
+
+        <!-- Collapsible Technical Overlays & Oscillators -->
+        <details class="accordion" id="techAccordion">
+          <summary>詳細テクニカル指標を表示（一目均衡表・ボリンジャー・フィボナッチ・RSI/MACD）</summary>
+          <div class="accordion-body">
+            <div class="toggle-pills" id="indicatorToggles">
+              <label class="toggle-pill"><input type="checkbox" data-ind="ichimoku" /> 一目均衡表（雲）</label>
+              <label class="toggle-pill"><input type="checkbox" data-ind="bb" /> ボリンジャーバンド (±2σ)</label>
+              <label class="toggle-pill"><input type="checkbox" data-ind="fib" /> フィボナッチ</label>
+              <label class="toggle-pill"><input type="checkbox" data-ind="sma200" /> 200日移動平均</label>
+              <label class="toggle-pill"><input type="checkbox" data-ind="rsi" /> RSI (14)</label>
+              <label class="toggle-pill"><input type="checkbox" data-ind="macd" /> MACD (12,26,9)</label>
+            </div>
+          </div>
+        </details>
+      </article>
+
+      <!-- 4 Basic Fundamental Checks -->
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">4つの基本チェック</h2>
+          <span class="card-sub">割安さ・稼ぐ力・配当/目標・決算</span>
+        </div>
+        <div class="checks-grid" id="fourChecksGrid"></div>
+      </article>
+
+      <!-- Financials & 4-Quarter Earnings Surprise -->
+      <div class="two-col-grid">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">業績推移（年次）</h2>
+            <span class="card-sub">
+              <i class="legend-dot" style="background:var(--accent)"></i>売上高
+              <i class="legend-dot" style="background:var(--bull);margin-left:6px"></i>純利益
+            </span>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="financialsCanvas"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">4四半期 決算サプライズ</h2>
+            <span class="card-sub">EPS実績 vs 市場予想</span>
+          </div>
+          <div class="surprise-list" id="surpriseList"></div>
+        </article>
+      </div>
+
+      <!-- News & Auto-Saving Memo -->
+      <div class="two-col-grid">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">関連ニュース</h2>
+            <span class="card-sub">Yahoo Finance</span>
+          </div>
+          <div class="news-list" id="newsList"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">投資メモ（自動保存）</h2>
+            <span class="card-sub" id="memoStatus">未入力</span>
+          </div>
+          <div class="memo-tags" id="memoTags">
+            <button type="button" class="chip" data-tag="監視中">監視中</button>
+            <button type="button" class="chip" data-tag="保有中">保有中</button>
+            <button type="button" class="chip" data-tag="押し目狙い">押し目狙い</button>
+            <button type="button" class="chip" data-tag="決算待ち">決算待ち</button>
+          </div>
+          <textarea
+            id="stockMemoInput"
+            class="memo-area"
+            placeholder="エントリー根拠、買い増し価格、決算でチェックしたいポイントなどをメモ（銘柄ごとに端末へ自動保存されます）"
+          ></textarea>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         TAB 2: さがす・比較 (Discover & Compare)
+         ================================================================ -->
+    <section class="tab-panel" id="tab-discover" aria-label="さがす・比較">
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">目的別ワンタップランキング</h2>
+          <button class="btn btn-sm" id="refreshRankingsBtn">最新更新</button>
+        </div>
+
+        <div class="quick-chips" id="rankingCategories" style="margin-top:0;margin-bottom:12px">
+          <button class="chip active" data-cat="overall">総合おすすめ</button>
+          <button class="chip" data-cat="dividend_value">割安高配当</button>
+          <button class="chip" data-cat="quality">稼ぐ力</button>
+          <button class="chip" data-cat="oversold">売られすぎ反発</button>
+          <button class="chip" data-cat="jp">日本株</button>
+          <button class="chip" data-cat="us">米国株</button>
+          <button class="chip" data-cat="favorites">★ お気に入り</button>
+        </div>
+
+        <div class="rank-list" id="rankingList">
+          <div class="empty-state">ランキングを読み込み中...</div>
+        </div>
+      </article>
+
+      <!-- Collapsible Multi-Stock Comparison & Correlation Map -->
+      <details class="accordion" id="compareAccordion" style="background:var(--surface);border-radius:var(--radius-md);margin-bottom:14px">
+        <summary style="padding:15px 16px;font-size:14px">
+          複数銘柄比較 ＆ 相関マップ（2〜6銘柄）
+        </summary>
+        <div class="accordion-body">
+          <div class="quick-chips" style="margin-top:0;margin-bottom:10px" id="comparePresets">
+            <button class="chip" data-syms="NVDA,8035.T,AVGO">半導体比較</button>
+            <button class="chip" data-syms="7203.T,8306.T,2914.T,KO">日米高配当</button>
+            <button class="chip" data-syms="AAPL,MSFT,GOOGL,NVDA">米国テック</button>
+            <button class="chip" data-syms="7203.T,VOO,BTC-USD">株・ETF・BTC分散</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <input type="text" id="compareAddInput" placeholder="ティッカー追加 (例: 7974, TSLA)" style="flex:1;min-width:160px;height:38px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);padding:0 10px;font-size:13.5px" />
+            <select id="compareRangeSelect" style="height:38px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);padding:0 10px;font-size:13px">
+              <option value="3mo">3ヶ月</option>
+              <option value="6mo">6ヶ月</option>
+              <option value="1y" selected>1年</option>
+              <option value="3y">3年</option>
+            </select>
+            <button class="btn btn-sm" id="compareAddBtn">追加</button>
+            <button class="btn btn-primary btn-sm" id="runCompareBtn">比較を実行</button>
+          </div>
+
+          <div class="quick-chips" id="compareSelectedChips" style="margin-top:0;margin-bottom:12px"></div>
+
+          <div id="compareResultArea" style="display:none">
+            <div class="card-sub" style="margin-bottom:6px;font-weight:700">パフォーマンス比較（開始日 = 100）</div>
+            <div class="chart-canvas-wrap">
+              <canvas id="compareCanvas"></canvas>
+            </div>
+            <div class="chart-legend" id="compareLegend" style="margin-bottom:14px"></div>
+
+            <div class="card-sub" style="margin-bottom:6px;font-weight:700">主要指標比較</div>
+            <div class="table-scroll" style="margin-bottom:14px">
+              <table class="data-table" id="compareTable"></table>
+            </div>
+
+            <div class="card-sub" style="margin-bottom:6px;font-weight:700">相関係数マップ（日次リターン）</div>
+            <div class="table-scroll">
+              <table class="data-table" id="corrTable"></table>
+            </div>
+            <div class="info-note" id="corrComment"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ================================================================
+         TAB 3: シミュレーション (1画面1機能の切替式)
+         ================================================================ -->
+    <section class="tab-panel" id="tab-simulate" aria-label="シミュレーション">
+      <div class="sim-switcher" id="simSwitcher" role="tablist">
+        <button class="sim-tab-btn active" data-sim="atr">いくら買う？<br><span style="font-size:10.5px;font-weight:600;opacity:.85">ATR資金管理</span></button>
+        <button class="sim-tab-btn" data-sim="backtest">売買ルール検証<br><span style="font-size:10.5px;font-weight:600;opacity:.85">バックテスト</span></button>
+        <button class="sim-tab-btn" data-sim="portfolio">マイ資産最適化<br><span style="font-size:10.5px;font-weight:600;opacity:.85">効率的フロンティア</span></button>
+      </div>
+
+      <!-- SIM 1: ATR Position Sizing -->
+      <div class="sim-pane active" id="sim-atr">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">いくら買う？ ATR資金管理計算機</h2>
+            <span class="card-sub">ボラティリティから適正株数を自動計算</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="atrSymbol">銘柄ティッカー</label>
+              <input type="text" id="atrSymbol" value="7203.T" placeholder="7203, AAPL, BTC" />
+            </div>
+            <div class="field">
+              <label for="atrCapital">投資資金（円）</label>
+              <input type="number" id="atrCapital" value="1000000" step="50000" min="10000" />
+            </div>
+            <div class="field">
+              <label for="atrRiskPct">1トレード許容リスク（%）</label>
+              <input type="number" id="atrRiskPct" value="2.0" step="0.5" min="0.2" max="20" />
+            </div>
+            <div class="field">
+              <label for="atrMult">損切り幅（ATR倍率）</label>
+              <select id="atrMult">
+                <option value="1.5">1.5 × ATR（タイト）</option>
+                <option value="2.0" selected>2.0 × ATR（標準）</option>
+                <option value="2.5">2.5 × ATR（余裕）</option>
+                <option value="3.0">3.0 × ATR（スイング）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="atrRR">利確目標（リスクリワード）</label>
+              <select id="atrRR">
+                <option value="1.5">1 : 1.5</option>
+                <option value="2.0" selected>1 : 2.0（推奨）</option>
+                <option value="3.0">1 : 3.0</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="atrManualStop">手動損切り価格（任意）</label>
+              <input type="number" id="atrManualStop" placeholder="空欄ならATR自動計算" step="any" />
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px">
+            <label class="toggle-pill" style="padding:6px 10px;font-size:12px">
+              <input type="checkbox" id="atrFractional" /> 日本株も1株単位（単元未満株）で計算
+            </label>
+            <button class="btn btn-primary" id="runAtrBtn">適正株数を計算</button>
+          </div>
+
+          <div id="atrResultArea" style="display:none;margin-top:14px">
+            <div class="kpi-grid" id="atrKpiGrid"></div>
+            <div class="rr-bar-wrap" id="atrRRBar"></div>
+            <div class="info-note" id="atrNote"></div>
+          </div>
+        </article>
+      </div>
+
+      <!-- SIM 2: Backtest + Collapsible Custom Composite Rules & Long/Short/Hedge -->
+      <div class="sim-pane" id="sim-backtest">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">売買ルール検証（バックテスト）</h2>
+            <span class="card-sub">過去の値動きで戦略の有効性を検証</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="btSymbol">銘柄ティッカー</label>
+              <input type="text" id="btSymbol" value="7203.T" placeholder="7203, NVDA, BTC" />
+            </div>
+            <div class="field">
+              <label for="btRange">検証期間</label>
+              <select id="btRange">
+                <option value="1y">過去1年</option>
+                <option value="3y" selected>過去3年</option>
+                <option value="5y">過去5年</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="btStrategy">売買ルール（プリセット）</label>
+              <select id="btStrategy">
+                <option value="sma_cross" selected>移動平均クロス (25日/75日)</option>
+                <option value="rsi_reversion">RSI逆張り (32買 / 68売)</option>
+                <option value="macd_cross">MACDクロスオーバー</option>
+                <option value="bb_reversion">ボリンジャー逆張り (±2σ)</option>
+                <option value="breakout">20日高値ブレイクアウト</option>
+                <option value="custom">カスタム複合条件を使う</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="btCapital">初期資金（円）</label>
+              <input type="number" id="btCapital" value="1000000" step="100000" min="10000" />
+            </div>
+            <div class="field">
+              <label for="btFee">片道手数料（%）</label>
+              <input type="number" id="btFee" value="0.1" step="0.05" min="0" max="3" />
+            </div>
+          </div>
+
+          <!-- Collapsible Custom Composite Rules & Long/Short/Hedge -->
+          <details class="accordion" id="btAdvancedAccordion">
+            <summary>詳細設定：カスタム複合条件 ＆ 空売り・両建てヘッジ</summary>
+            <div class="accordion-body">
+              <div class="form-grid" style="margin-bottom:10px">
+                <div class="field">
+                  <label for="btMode">ポジション方式</label>
+                  <select id="btMode">
+                    <option value="long_only" selected>買いのみ (Long Only)</option>
+                    <option value="long_short">空売り含むドテン (Long &amp; Short)</option>
+                    <option value="hedge">両建てヘッジ (長期買い＋下落時ショート)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="btStopLoss">損切りライン（%・0で無効）</label>
+                  <input type="number" id="btStopLoss" value="0" step="1" min="0" max="50" />
+                </div>
+                <div class="field">
+                  <label for="btTakeProfit">利確ライン（%・0で無効）</label>
+                  <input type="number" id="btTakeProfit" value="0" step="1" min="0" max="200" />
+                </div>
+              </div>
+
+              <div class="card-sub" style="margin-bottom:6px;font-weight:700">カスタム複合条件（ルールで「カスタム複合条件を使う」を選択時に適用）</div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="btCustomLogic">条件結合</label>
+                  <select id="btCustomLogic">
+                    <option value="AND" selected>すべて満たす (AND)</option>
+                    <option value="OR">いずれか満たす (OR)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="btEntry1">買い条件 1</label>
+                  <select id="btEntry1">
+                    <option value="sma25_above_sma75" selected>25日線 &gt; 75日線（上昇トレンド）</option>
+                    <option value="price_above_sma25">株価 &gt; 25日線</option>
+                    <option value="rsi_below">RSIが基準以下（売られすぎ）</option>
+                    <option value="macd_bull">MACD &gt; シグナル</option>
+                    <option value="bb_below_lower">ボリンジャー -2σ割れ</option>
+                    <option value="breakout_high">20日高値ブレイク</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="btEntry2">買い条件 2（任意）</label>
+                  <select id="btEntry2">
+                    <option value="none">なし</option>
+                    <option value="macd_bull" selected>MACD &gt; シグナル</option>
+                    <option value="rsi_below">RSIが基準以下</option>
+                    <option value="price_above_sma25">株価 &gt; 25日線</option>
+                    <option value="bb_below_lower">ボリンジャー -2σ割れ</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="btExit1">売り/空売り条件 1</label>
+                  <select id="btExit1">
+                    <option value="sma25_below_sma75" selected>25日線 &lt; 75日線（下降トレンド）</option>
+                    <option value="price_below_sma25">株価 &lt; 25日線</option>
+                    <option value="rsi_above">RSIが基準以上（買われすぎ）</option>
+                    <option value="macd_bear">MACD &lt; シグナル</option>
+                    <option value="bb_above_upper">ボリンジャー +2σ超え</option>
+                    <option value="breakdown_low">20日安値割れ</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="btRsiLow">RSI買い基準値</label>
+                  <input type="number" id="btRsiLow" value="35" min="10" max="60" />
+                </div>
+                <div class="field">
+                  <label for="btRsiHigh">RSI売り基準値</label>
+                  <input type="number" id="btRsiHigh" value="70" min="40" max="90" />
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div style="margin-top:12px;display:flex;justify-content:flex-end">
+            <button class="btn btn-primary" id="runBacktestBtn">バックテストを実行</button>
+          </div>
+
+          <div id="btResultArea" style="display:none;margin-top:14px">
+            <div class="chart-canvas-wrap">
+              <canvas id="backtestCanvas"></canvas>
+            </div>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:var(--accent)"></i>戦略リターン</span>
+              <span><i class="legend-dot" style="background:var(--text-muted)"></i>バイ＆ホールド（点線）</span>
+              <span><i class="legend-dot" style="background:var(--bull)"></i>買い/返済</span>
+              <span><i class="legend-dot" style="background:var(--bear)"></i>売り/空売り</span>
+            </div>
+            <div class="kpi-grid" id="btKpiGrid"></div>
+
+            <details class="accordion" style="margin-top:12px">
+              <summary>トレード履歴を表示（最新40件）</summary>
+              <div class="accordion-body" style="padding:0">
+                <div class="table-scroll" style="border:none">
+                  <table class="data-table" id="btTradesTable"></table>
+                </div>
+              </div>
+            </details>
+          </div>
+        </article>
+      </div>
+
+      <!-- SIM 3: JPY Portfolio & Efficient Frontier -->
+      <div class="sim-pane" id="sim-portfolio">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">円換算マイ資産バランス ＆ 効率的フロンティア</h2>
+            <span class="card-sub">為替(USD/JPY)反映・最適リバランス提案</span>
+          </div>
+
+          <div id="holdingsEditor"></div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px">
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn btn-sm" id="addHoldingBtn">+ 銘柄を追加</button>
+              <select id="pfRangeSelect" style="height:34px;border-radius:7px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text);padding:0 8px;font-size:12.5px">
+                <option value="1y" selected>過去1年で最適化</option>
+                <option value="3y">過去3年で最適化</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="runPortfolioBtn">最適配分を計算</button>
+          </div>
+
+          <div id="pfResultArea" style="display:none;margin-top:14px">
+            <div class="kpi-grid" id="pfKpiGrid"></div>
+
+            <div style="margin-top:14px">
+              <div class="card-sub" style="font-weight:700;margin-bottom:4px">通貨・市場バランス（円換算）</div>
+              <div class="alloc-bar" id="pfCurrencyBar"></div>
+              <div class="chart-legend" id="pfCurrencyLegend" style="margin-top:4px"></div>
+            </div>
+
+            <div style="margin-top:14px">
+              <div class="card-sub" style="font-weight:700;margin-bottom:6px">効率的フロンティア（年率リスク vs 年率リターン）</div>
+              <div class="chart-canvas-wrap">
+                <canvas id="frontierCanvas"></canvas>
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+              <div class="card-sub" style="font-weight:700">リバランス目安テーブル</div>
+              <div class="seg-group" id="pfTargetToggle">
+                <button class="seg-btn active" data-target="max_sharpe">最大シャープ比</button>
+                <button class="seg-btn" data-target="min_vol">最小リスク</button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="pfRebalTable"></table>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="モバイルナビゲーション">
+    <button class="nav-btn active" data-tab="diagnose" id="mNavDiagnose">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      <span>銘柄診断</span>
+    </button>
+    <button class="nav-btn" data-tab="discover" id="mNavDiscover">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>さがす・比較</span>
+    </button>
+    <button class="nav-btn" data-tab="simulate" id="mNavSimulate">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-7"/></svg>
+      <span>シミュレーション</span>
+    </button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/charts.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
