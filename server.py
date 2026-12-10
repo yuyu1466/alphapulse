@@ -18,6 +18,7 @@ from analytics import (
     compute_comparison,
     compute_position_size,
     compute_technicals,
+    compute_trade_guide,
     evaluate_stock,
     optimize_portfolio,
     run_backtest,
@@ -162,6 +163,17 @@ def _build_stock_analysis(symbol: str, range_str: str = "1y", refresh: bool = Fa
         lo52 = min(c["l"] for c in recent)
 
     price = chart.get("price") or (candles[-1]["c"] if candles else None)
+    currency = chart.get("currency") or summary.get("currency") or ("JPY" if sym.endswith(".T") else "USD")
+    usdjpy = 1.0 if currency == "JPY" else client.get_usdjpy_rate()
+    trade_guide = compute_trade_guide(
+        symbol=sym,
+        candles=candles,
+        price=price,
+        currency=currency,
+        summary=summary,
+        technicals=technicals,
+        usdjpy=usdjpy,
+    )
     pos52 = None
     if price is not None and hi52 is not None and lo52 is not None and hi52 > lo52:
         pos52 = round(max(0.0, min(100.0, (price - lo52) / (hi52 - lo52) * 100.0)), 1)
@@ -175,7 +187,7 @@ def _build_stock_analysis(symbol: str, range_str: str = "1y", refresh: bool = Fa
         "exchange": chart.get("exchange") or "",
         "sector": summary.get("sector") or "",
         "industry": summary.get("industry") or "",
-        "currency": chart.get("currency") or summary.get("currency") or ("JPY" if sym.endswith(".T") else "USD"),
+        "currency": currency,
         "price": price,
         "prev_close": chart.get("prev_close"),
         "change": chart.get("change", 0.0),
@@ -188,6 +200,7 @@ def _build_stock_analysis(symbol: str, range_str: str = "1y", refresh: bool = Fa
         },
         "range": range_str,
         "verdict": eval_res["verdict"],
+        "trade_guide": trade_guide,
         "checks": eval_res["checks"],
         "candles": candles,
         "technicals": technicals,

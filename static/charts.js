@@ -111,6 +111,11 @@ window.AlphaCharts = (function () {
         if (sb != null) { pMax = Math.max(pMax, sb); pMin = Math.min(pMin, sb); }
       }
     }
+    const tg = stockData.trade_guide;
+    if (opts.tradeLines && tg) {
+      if (tg.stop_loss != null) pMin = Math.min(pMin, tg.stop_loss);
+      if (tg.take_profit_1 != null) pMax = Math.max(pMax, tg.take_profit_1);
+    }
     const pPad = (pMax - pMin) * 0.06 || pMax * 0.02 || 1;
     pMin -= pPad;
     pMax += pPad;
@@ -217,6 +222,44 @@ window.AlphaCharts = (function () {
           ctx.textAlign = "left";
           ctx.fillText(`Fib ${lv.label}`, padL + 4, y - 3);
         });
+        ctx.restore();
+      }
+
+      // Overlay: Buy / Stop-Loss / Take-Profit Reference Lines
+      if (opts.tradeLines && tg) {
+        ctx.save();
+        // Buy zone shaded band
+        const yBuyTop = Math.max(priceTop, Math.min(priceBot, yPrice(tg.buy_high)));
+        const yBuyBot = Math.max(priceTop, Math.min(priceBot, yPrice(tg.buy_low)));
+        if (yBuyBot > yBuyTop) {
+          ctx.fillStyle = "rgba(14, 165, 233, 0.11)";
+          ctx.fillRect(padL, yBuyTop, plotW, yBuyBot - yBuyTop);
+        }
+        const drawRefLine = (val, color, label) => {
+          const y = yPrice(val);
+          if (y < priceTop - 2 || y > priceBot + 2) return;
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(width - padR, y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = "bold 9.5px sans-serif";
+          const txt = `${label} ${fmtPrice(val, currency)}`;
+          const tw = ctx.measureText(txt).width;
+          ctx.fillStyle = c.surface;
+          ctx.globalAlpha = 0.88;
+          ctx.fillRect(padL + 3, y - 12, tw + 8, 13);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = color;
+          ctx.textAlign = "left";
+          ctx.fillText(txt, padL + 7, y - 2.5);
+        };
+        drawRefLine(tg.take_profit_1, c.bull, "利確①");
+        drawRefLine(tg.buy_high, c.accent, "買目安");
+        drawRefLine(tg.stop_loss, c.bear, "損切");
         ctx.restore();
       }
 

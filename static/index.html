@@ -140,6 +140,31 @@
         </div>
       </article>
 
+      <!-- Buy / Sell / Stop-Loss Reference Price Targets -->
+      <article class="card" id="tradeGuideCard" style="display:none">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">売買目安の金額（参考ライン）</h2>
+            <span class="card-sub" id="tradeGuideSub">ATR・移動平均・目標株価から算出</span>
+          </div>
+          <span class="badge badge-neutral num" id="tradeGuideRR">RR 1:--</span>
+        </div>
+
+        <div class="trade-guide-grid" id="tradeGuideGrid"></div>
+
+        <div class="tg-gauge-wrap" id="tradeGuideGauge"></div>
+
+        <div class="tg-footer">
+          <div class="tg-unit-info num" id="tradeGuideUnit"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label class="toggle-pill on" style="padding:5px 10px;font-size:11.5px">
+              <input type="checkbox" id="tradeLinesToggle" checked /> チャートに表示
+            </label>
+            <button type="button" class="btn btn-sm btn-primary" id="jumpAtrBtn">株数・資金管理へ →</button>
+          </div>
+        </div>
+      </article>
+
       <!-- Candlestick + MA Chart + Collapsible Advanced Technicals -->
       <article class="card">
         <div class="chart-toolbar">

@@ -13,7 +13,7 @@
     symbol: "7203.T",
     range: "1y",
     stockData: null,
-    chartOpts: { ichimoku: false, bb: false, fib: false, sma200: false, rsi: false, macd: false },
+    chartOpts: { ichimoku: false, bb: false, fib: false, sma200: false, rsi: false, macd: false, tradeLines: true },
     rankingCat: "overall",
     rankingLoaded: false,
     compareSymbols: ["7203.T", "AAPL", "NVDA", "VOO"],
@@ -67,7 +67,8 @@
 
   function fmtYen(v) {
     if (v == null || isNaN(v)) return "—";
-    return "¥" + Math.round(v).toLocaleString("ja-JP");
+    const n = Math.round(v);
+    return (n < 0 ? "-¥" : "¥") + Math.abs(n).toLocaleString("ja-JP");
   }
 
   function fmtPrice(v, currency) {
@@ -358,6 +359,9 @@
       .map((s) => `<span class="subscore-pill">${esc(s.label)}<strong class="num">${s.score != null ? s.score : "—"}</strong></span>`)
       .join("");
 
+    // Trade Guide (売買目安の金額)
+    renderTradeGuide(d);
+
     // Technical Signal Pills
     const sigs = (d.technicals && d.technicals.signals) || [];
     $("techSignalStrip").innerHTML = sigs
@@ -521,6 +525,113 @@
         }
       });
     });
+
+    // Trade guide overlay toggle & jump to ATR sizing
+    const tlCb = $("tradeLinesToggle");
+    if (tlCb) {
+      tlCb.addEventListener("change", () => {
+        state.chartOpts.tradeLines = tlCb.checked;
+        tlCb.closest(".toggle-pill").classList.toggle("on", tlCb.checked);
+        if (state.stockData) {
+          window.AlphaCharts.renderCandlestickChart($("mainChartCanvas"), state.stockData, state.chartOpts, $("mainChartHud"));
+        }
+      });
+    }
+    const jumpBtn = $("jumpAtrBtn");
+    if (jumpBtn) {
+      jumpBtn.addEventListener("click", () => {
+        $("atrSymbol").value = state.symbol;
+        const tg = state.stockData && state.stockData.trade_guide;
+        $("atrManualStop").value = tg ? tg.stop_loss : "";
+        switchTab("simulate");
+        switchSim("atr");
+        runAtrCalc();
+      });
+    }
+  }
+
+  function renderTradeGuide(d) {
+    const card = $("tradeGuideCard");
+    const tg = d.trade_guide;
+    if (!tg) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    const cur = tg.currency;
+    const isUsd = cur !== "JPY";
+    const fx = tg.usdjpy || 1;
+    const jpySub = (v) => (isUsd ? `<div class="tg-jpy num">約 ${fmtYen(v * fx)}</div>` : "");
+    const jpyRangeSub = (lo, hi) => (isUsd ? `<div class="tg-jpy num">約 ${fmtYen(lo * fx)}〜${fmtYen(hi * fx)}</div>` : "");
+
+    $("tradeGuideRR").textContent = `RR 1 : ${tg.rr_ratio.toFixed(1)}`;
+    $("tradeGuideSub").textContent = tg.in_buy_zone
+      ? "現在値は押し目・買い検討ゾーン圏内です（参考値）"
+      : "ATR・移動平均・目標株価から算出した参考価格";
+
+    $("tradeGuideGrid").innerHTML = `
+      <div class="tg-box">
+        <div class="tg-head">
+          <span class="tg-label" style="color:var(--accent)">買い目安（押し目）</span>
+          <span class="tg-pct num" style="color:var(--accent)">${tg.buy_low_pct}%〜${tg.buy_high_pct >= 0 ? "+" : ""}${tg.buy_high_pct}%</span>
+        </div>
+        <div class="tg-price num">${fmtPrice(tg.buy_low, cur)}<span style="font-size:12px;font-weight:600;color:var(--text-muted)">〜</span>${fmtPrice(tg.buy_high, cur)}</div>
+        ${jpyRangeSub(tg.buy_low, tg.buy_high)}
+        <div class="tg-basis">${esc(tg.buy_basis)}</div>
+      </div>
+      <div class="tg-box">
+        <div class="tg-head">
+          <span class="tg-label tone-bull">利確目安①（短期）</span>
+          <span class="tg-pct num tone-bull">+${tg.tp1_pct}%</span>
+        </div>
+        <div class="tg-price num tone-bull">${fmtPrice(tg.take_profit_1, cur)}</div>
+        ${jpySub(tg.take_profit_1)}
+        <div class="tg-basis">${esc(tg.tp1_basis)}</div>
+      </div>
+      <div class="tg-box">
+        <div class="tg-head">
+          <span class="tg-label tone-bull">利確目安②（目標）</span>
+          <span class="tg-pct num tone-bull">+${tg.tp2_pct}%</span>
+        </div>
+        <div class="tg-price num tone-bull">${fmtPrice(tg.take_profit_2, cur)}</div>
+        ${jpySub(tg.take_profit_2)}
+        <div class="tg-basis">${esc(tg.tp2_basis)}</div>
+      </div>
+      <div class="tg-box">
+        <div class="tg-head">
+          <span class="tg-label tone-bear">損切り目安（撤退）</span>
+          <span class="tg-pct num tone-bear">${tg.stop_pct}%</span>
+        </div>
+        <div class="tg-price num tone-bear">${fmtPrice(tg.stop_loss, cur)}</div>
+        ${jpySub(tg.stop_loss)}
+        <div class="tg-basis">${esc(tg.stop_basis)}</div>
+      </div>
+    `;
+
+    const g = tg.gauge || {};
+    const bandL = Math.min(g.buy_low_pos || 15, g.buy_high_pos || 30);
+    const bandW = Math.max(4, (g.buy_high_pos || 30) - bandL);
+    $("tradeGuideGauge").innerHTML = `
+      <div class="tg-gauge-labels num">
+        <span class="tone-bear">損切 ${fmtPrice(tg.stop_loss, cur)}</span>
+        <span style="color:var(--text)">現在 ${fmtPrice(tg.price, cur)}</span>
+        <span class="tone-bull">目標 ${fmtPrice(tg.take_profit_2, cur)}</span>
+      </div>
+      <div class="tg-track">
+        <div class="tg-buy-band" style="left:${bandL}%;width:${bandW}%" title="買い目安ゾーン"></div>
+        <div class="tg-marker" style="left:${g.tp1_pos || 72}%;background:var(--bull)" title="利確①"></div>
+        <div class="tg-marker" style="left:${g.price_pos || 40}%;background:var(--text)" title="現在値"></div>
+      </div>
+      <div class="tg-gauge-labels" style="font-size:10px">
+        <span>撤退ライン</span>
+        <span style="color:var(--accent)">青帯 = 買い目安</span>
+        <span>利確① ${fmtPrice(tg.take_profit_1, cur)}</span>
+      </div>
+    `;
+
+    $("tradeGuideUnit").innerHTML =
+      `${esc(tg.unit_label)}あたりの目安資金: <strong>${fmtYen(tg.buy_unit_jpy)}</strong>` +
+      `（利確①時 <span class="tone-bull">+${fmtYen(tg.tp1_unit_profit_jpy)}</span> / 損切時 <span class="tone-bear">${fmtYen(tg.stop_unit_loss_jpy)}</span>）`;
   }
 
   // =========================================================================
@@ -931,19 +1042,18 @@
     if (!pf) return;
     const isMS = state.pfTarget === "max_sharpe";
     $("pfRebalTable").innerHTML =
-      `<thead><tr><th>銘柄</th><th>現在評価額</th><th>現在比率</th><th>最適比率</th><th>売買目安（円）</th><th>年率リターン</th></tr></thead><tbody>` +
+      `<thead><tr><th>銘柄</th><th>売買目安（円）</th><th>比率 (現→最適)</th><th>現在評価額</th><th>年率リターン</th></tr></thead><tbody>` +
       (pf.assets || [])
         .map((a) => {
           const optPct = isMS ? a.max_sharpe_pct : a.min_vol_pct;
           const delta = isMS ? a.rebalance_max_sharpe_jpy : a.rebalance_min_vol_jpy;
-          const dCls = delta > 5000 ? "tone-bull" : delta < -5000 ? "tone-bear" : "tone-neutral";
-          const actionTxt = delta > 5000 ? `+${fmtYen(delta)} 買増` : delta < -5000 ? `${fmtYen(delta)} 調整` : "維持";
+          const dCls = delta > 5000 ? "pill-bull" : delta < -5000 ? "pill-bear" : "pill-neutral";
+          const actionTxt = delta > 5000 ? `+${fmtYen(delta)} 買増` : delta < -5000 ? `${fmtYen(delta)} 売却` : "維持";
           return `<tr>
             <td><strong>${esc(a.symbol)}</strong><div style="font-size:10.5px;color:var(--text-muted)">${esc(a.name)}</div></td>
+            <td class="num"><span class="badge ${dCls}" style="font-size:11.5px;padding:4px 8px">${actionTxt}</span></td>
+            <td class="num">${a.current_pct.toFixed(1)}% → <strong style="color:var(--accent)">${optPct.toFixed(1)}%</strong></td>
             <td class="num">${fmtYen(a.amount_jpy)}</td>
-            <td class="num">${a.current_pct.toFixed(1)}%</td>
-            <td class="num" style="font-weight:700;color:var(--accent)">${optPct.toFixed(1)}%</td>
-            <td class="num ${dCls}" style="font-weight:700">${actionTxt}</td>
             <td class="num ${a.ann_return_pct >= 0 ? "tone-bull" : "tone-bear"}">${a.ann_return_pct >= 0 ? "+" : ""}${a.ann_return_pct}%</td>
           </tr>`;
         })

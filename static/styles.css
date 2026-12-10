@@ -1486,9 +1486,124 @@ table.data-table tr:last-child td {
 }
 
 /* ============================================================
+   Trade Guide (売買目安の金額)
+   ============================================================ */
+.trade-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.tg-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 11px;
+}
+
+.tg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.tg-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.tg-pct {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tg-price {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.tg-jpy {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.tg-basis {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+.tg-gauge-wrap {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.tg-track {
+  position: relative;
+  height: 10px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--bear-soft) 0%, var(--accent-soft) 35%, var(--bull-soft) 100%);
+  border: 1px solid var(--border);
+  margin: 8px 0 6px;
+}
+
+.tg-buy-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(14, 165, 233, 0.35);
+  border-radius: 99px;
+}
+
+.tg-marker {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--surface);
+}
+
+.tg-gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.tg-footer {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tg-unit-info {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+/* ============================================================
    Responsive Breakpoints (Tablet & Desktop)
    ============================================================ */
 @media (min-width: 768px) {
+  .trade-guide-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
   .desktop-nav {
     display: inline-flex;
   }

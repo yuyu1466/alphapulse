@@ -674,6 +674,145 @@ def evaluate_stock(
     }
 
 
+def compute_trade_guide(
+    symbol: str,
+    candles: list[dict[str, Any]],
+    price: float | None,
+    currency: str,
+    summary: dict[str, Any],
+    technicals: dict[str, Any],
+    usdjpy: float = 155.0,
+) -> dict[str, Any] | None:
+    """Calculate concrete reference buy zone, stop-loss, and take-profit price levels
+    plus JPY unit investment cost based on ATR, moving averages, Bollinger Bands,
+    recent swing levels, and analyst consensus target price.
+    """
+    if not price or price <= 0 or not candles:
+        return None
+
+    latest = technicals.get("latest") or {}
+    atr = latest.get("atr14")
+    if not atr or atr <= 0:
+        atr = price * 0.025
+
+    sma25 = latest.get("sma25")
+    rsi = latest.get("rsi14")
+    bb = technicals.get("bollinger") or {}
+    bb_upper = next((x for x in reversed(bb.get("upper") or []) if x is not None), None)
+    bb_lower = next((x for x in reversed(bb.get("lower") or []) if x is not None), None)
+
+    recent = candles[-60:] if len(candles) >= 60 else candles
+    high60 = max(c["h"] for c in recent)
+    low60 = min(c["l"] for c in recent)
+
+    # 1. Buy zone (押し目買い・エントリー目安帯)
+    if rsi is not None and rsi <= 36:
+        buy_high = price
+        buy_low = max(price * 0.88, min(price - 1.1 * atr, low60 * 0.99))
+        buy_basis = f"RSI {rsi:.0f}の売られすぎ圏（現在値〜押し目帯）"
+        in_buy_zone = True
+    elif sma25 and price * 0.91 <= sma25 <= price * 0.995:
+        buy_high = min(price * 0.992, sma25 + 0.3 * atr)
+        buy_low = max(price * 0.86, sma25 - 0.7 * atr)
+        buy_basis = "25日移動平均線付近の押し目サポート帯"
+        in_buy_zone = False
+    elif bb_lower and price * 0.88 <= bb_lower <= price * 0.99:
+        buy_high = min(price * 0.99, bb_lower + 0.5 * atr)
+        buy_low = max(price * 0.85, bb_lower - 0.4 * atr)
+        buy_basis = "ボリンジャーバンド下限(-2σ)付近の押し目帯"
+        in_buy_zone = False
+    else:
+        buy_high = price - 0.4 * atr
+        buy_low = max(price * 0.85, price - 1.35 * atr)
+        buy_basis = "値動き幅(ATR14)から算出した押し目買い目安"
+        in_buy_zone = False
+
+    if buy_low >= buy_high:
+        buy_low = buy_high * 0.97
+
+    # 2. Stop-loss line (損切り目安)
+    stop_raw = min(buy_low - 0.75 * atr, price - 2.0 * atr)
+    stop_loss = max(price * 0.74, min(stop_raw, buy_low * 0.98))
+    stop_pct = (stop_loss - price) / price * 100.0
+    stop_basis = "買い目安割れ・現在値 − 2×ATR14 基準"
+
+    # 3. Take-profit 1 (短期・スイング利確目安)
+    tp1_cand = max(high60, bb_upper or 0.0, price + 2.0 * atr)
+    tp1 = max(price + 1.8 * atr, min(tp1_cand, price * 1.28))
+    tp1_pct = (tp1 - price) / price * 100.0
+    if high60 >= price * 1.03 and abs(tp1 - high60) / price < 0.02:
+        tp1_basis = "直近高値（上値抵抗ライン）目安"
+    elif bb_upper and abs(tp1 - bb_upper) / price < 0.02:
+        tp1_basis = "ボリンジャーバンド上限(+2σ)目安"
+    else:
+        tp1_basis = "ATR値幅ベースの短期利確目安"
+
+    # 4. Take-profit 2 (中長期・目標株価目安)
+    target_mean = summary.get("target_mean_price")
+    if target_mean and target_mean > tp1 * 1.015:
+        tp2 = float(target_mean)
+        tp2_basis = "アナリスト平均目標株価"
+    else:
+        tp2 = max(tp1 * 1.07, price + 3.5 * atr)
+        tp2_basis = "リスクリワード 1:2.5〜3 目標ライン"
+    tp2_pct = (tp2 - price) / price * 100.0
+
+    # Rounding helper
+    nd = 0 if currency == "JPY" and price >= 100 else (2 if price >= 1 else 4)
+
+    def _r(v: float) -> float:
+        return round(v, nd)
+
+    # Unit investment cost in JPY
+    is_jp = currency == "JPY" or symbol.endswith(".T")
+    is_index = symbol.startswith("^")
+    is_crypto = symbol.endswith("-USD")
+    fx = 1.0 if is_jp else float(usdjpy)
+    unit_shares = 100 if (is_jp and not is_index) else 1
+    unit_label = "100株(1単元)" if unit_shares == 100 else ("1 BTC" if is_crypto else "1株")
+
+    buy_mid = (buy_low + buy_high) / 2.0
+    rr_tp1 = round((tp1 - price) / max(price - stop_loss, 1e-6), 2)
+
+    # Gauge percentage positions (0% = stop_loss, 100% = tp2)
+    span = max(tp2 - stop_loss, 1e-6)
+    pos = lambda v: round(max(0.0, min(100.0, (v - stop_loss) / span * 100.0)), 1)
+
+    return {
+        "currency": currency,
+        "usdjpy": round(fx, 2),
+        "price": _r(price),
+        "buy_low": _r(buy_low),
+        "buy_high": _r(buy_high),
+        "buy_low_pct": round((buy_low - price) / price * 100.0, 1),
+        "buy_high_pct": round((buy_high - price) / price * 100.0, 1),
+        "buy_basis": buy_basis,
+        "in_buy_zone": in_buy_zone,
+        "stop_loss": _r(stop_loss),
+        "stop_pct": round(stop_pct, 1),
+        "stop_basis": stop_basis,
+        "take_profit_1": _r(tp1),
+        "tp1_pct": round(tp1_pct, 1),
+        "tp1_basis": tp1_basis,
+        "take_profit_2": _r(tp2),
+        "tp2_pct": round(tp2_pct, 1),
+        "tp2_basis": tp2_basis,
+        "rr_ratio": rr_tp1,
+        "unit_shares": unit_shares,
+        "unit_label": unit_label,
+        "current_unit_jpy": round(price * fx * unit_shares),
+        "buy_unit_jpy": round(buy_mid * fx * unit_shares),
+        "tp1_unit_profit_jpy": round((tp1 - buy_mid) * fx * unit_shares),
+        "stop_unit_loss_jpy": round((stop_loss - buy_mid) * fx * unit_shares),
+        "gauge": {
+            "buy_low_pos": pos(buy_low),
+            "buy_high_pos": pos(buy_high),
+            "price_pos": pos(price),
+            "tp1_pos": pos(tp1),
+        },
+    }
+
+
 # ----------------------------------------------------------------------
 # Purpose-Built Rankings
 # ----------------------------------------------------------------------
