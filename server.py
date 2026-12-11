@@ -20,6 +20,7 @@ from analytics import (
     compute_technicals,
     compute_trade_guide,
     evaluate_stock,
+    find_best_strategy,
     optimize_portfolio,
     run_backtest,
     score_for_ranking,
@@ -174,6 +175,20 @@ def _build_stock_analysis(symbol: str, range_str: str = "1y", refresh: bool = Fa
         technicals=technicals,
         usdjpy=usdjpy,
     )
+
+    # Best performing trading rule (always evaluate on at least 1y of candles)
+    bt_candles = candles
+    bt_range = range_str
+    if len(bt_candles) < 120:
+        try:
+            ch_1y = client.fetch_chart(sym, range_str="1y", force_refresh=False)
+            if len(ch_1y.get("candles") or []) >= 40:
+                bt_candles = ch_1y["candles"]
+                bt_range = "1y"
+        except Exception:
+            pass
+    best_strategy = find_best_strategy(bt_candles, range_label=bt_range)
+
     pos52 = None
     if price is not None and hi52 is not None and lo52 is not None and hi52 > lo52:
         pos52 = round(max(0.0, min(100.0, (price - lo52) / (hi52 - lo52) * 100.0)), 1)
@@ -201,6 +216,7 @@ def _build_stock_analysis(symbol: str, range_str: str = "1y", refresh: bool = Fa
         "range": range_str,
         "verdict": eval_res["verdict"],
         "trade_guide": trade_guide,
+        "best_strategy": best_strategy,
         "checks": eval_res["checks"],
         "candles": candles,
         "technicals": technicals,

@@ -165,6 +165,32 @@
         </div>
       </article>
 
+      <!-- Auto Backtest #1 Best Trading Rule -->
+      <article class="card" id="bestStrategyCard" style="display:none">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">相性No.1 売買ルール（自動検証）</h2>
+            <span class="card-sub" id="bestStrategySub">5つの定番ルールから過去実績ベストを自動選出</span>
+          </div>
+          <span class="badge pill-bull" id="bestStrategySignal">—</span>
+        </div>
+
+        <div class="best-rule-hero" id="bestStrategyHero"></div>
+        <div class="kpi-grid" id="bestStrategyKpis" style="margin-top:10px"></div>
+
+        <div class="tg-footer" style="margin-top:12px">
+          <span class="card-sub" id="bestStrategyNote">100万円運用・手数料0.1%想定</span>
+          <button type="button" class="btn btn-sm btn-primary" id="jumpBestBtBtn">このルールで詳しく検証 →</button>
+        </div>
+
+        <details class="accordion" id="allRulesAccordion" style="margin-top:10px">
+          <summary>全5ルールの検証成績を比較する</summary>
+          <div class="accordion-body" style="padding:8px 10px">
+            <div class="rule-rank-list" id="allRulesList"></div>
+          </div>
+        </details>
+      </article>
+
       <!-- Candlestick + MA Chart + Collapsible Advanced Technicals -->
       <article class="card">
         <div class="chart-toolbar">

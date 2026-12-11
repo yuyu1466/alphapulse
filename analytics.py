@@ -1461,6 +1461,113 @@ def run_backtest(
     }
 
 
+PRESET_STRATEGIES: list[dict[str, str]] = [
+    {
+        "id": "sma_cross",
+        "label": "移動平均クロス (25日/75日)",
+        "desc": "25日線が75日線を上抜けで買い・下抜けで売り",
+    },
+    {
+        "id": "rsi_reversion",
+        "label": "RSI逆張り (32買 / 68売)",
+        "desc": "RSIが32以下で買い・68以上で利確売り",
+    },
+    {
+        "id": "macd_cross",
+        "label": "MACDクロスオーバー",
+        "desc": "MACDがシグナルを上抜けで買い・下抜けで売り",
+    },
+    {
+        "id": "bb_reversion",
+        "label": "ボリンジャー逆張り (±2σ)",
+        "desc": "-2σ割れで買い・+2σ到達で売り",
+    },
+    {
+        "id": "breakout",
+        "label": "20日高値ブレイクアウト",
+        "desc": "20日高値更新で買い・20日安値割れで売り",
+    },
+]
+
+
+def find_best_strategy(
+    candles: list[dict[str, Any]],
+    range_label: str = "1y",
+    initial_capital: float = 1_000_000.0,
+) -> dict[str, Any] | None:
+    """Run all 5 preset strategies on historical candles and identify the best performer."""
+    if len(candles) < 40:
+        return None
+
+    results: list[dict[str, Any]] = []
+    for preset in PRESET_STRATEGIES:
+        try:
+            bt = run_backtest(
+                candles=candles,
+                strategy=preset["id"],
+                mode="long_only",
+                initial_capital=initial_capital,
+                commission_pct=0.1,
+            )
+            m = bt["metrics"]
+            trades = bt.get("trades") or []
+            is_holding = bool(trades and trades[0].get("reason") == "評価中")
+            total_trades_incl_open = len(trades)
+            if is_holding:
+                sig_label = "買い保有シグナル中"
+                sig_tone = "bull"
+            else:
+                sig_label = "現金待機・押し目待ち"
+                sig_tone = "neutral"
+
+            results.append(
+                {
+                    "strategy": preset["id"],
+                    "label": preset["label"],
+                    "desc": preset["desc"],
+                    "total_return_pct": m["total_return_pct"],
+                    "final_equity": m["final_equity"],
+                    "bh_return_pct": m["bh_return_pct"],
+                    "excess_return_pct": m["excess_return_pct"],
+                    "max_drawdown_pct": m["max_drawdown_pct"],
+                    "sharpe": m["sharpe"],
+                    "win_rate_pct": m["win_rate_pct"],
+                    "profit_factor": m["profit_factor"],
+                    "num_trades": m["num_trades"],
+                    "total_signals": total_trades_incl_open,
+                    "current_signal": sig_label,
+                    "current_signal_tone": sig_tone,
+                }
+            )
+        except Exception:
+            continue
+
+    if not results:
+        return None
+
+    # Prefer strategies that actually traded, sorted by total return then Sharpe ratio
+    results.sort(
+        key=lambda r: (
+            1 if r["total_signals"] > 0 else 0,
+            r["total_return_pct"],
+            r["sharpe"],
+        ),
+        reverse=True,
+    )
+    for idx, item in enumerate(results, start=1):
+        item["rank"] = idx
+
+    range_names = {"1y": "過去1年", "2y": "過去2年", "3y": "過去3年", "5y": "過去5年"}
+    return {
+        "range": range_label,
+        "range_label": range_names.get(range_label, "過去1年"),
+        "period_days": len(candles),
+        "initial_capital": round(initial_capital),
+        "best": results[0],
+        "ranking": results,
+    }
+
+
 # ----------------------------------------------------------------------
 # JPY Portfolio Balance & Markowitz Efficient Frontier Optimization
 # ----------------------------------------------------------------------

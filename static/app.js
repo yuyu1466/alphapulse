@@ -362,6 +362,9 @@
     // Trade Guide (売買目安の金額)
     renderTradeGuide(d);
 
+    // Best Backtest Strategy (相性No.1 売買ルール)
+    renderBestStrategy(d);
+
     // Technical Signal Pills
     const sigs = (d.technicals && d.technicals.signals) || [];
     $("techSignalStrip").innerHTML = sigs
@@ -548,6 +551,107 @@
         runAtrCalc();
       });
     }
+    const jumpBtBtn = $("jumpBestBtBtn");
+    if (jumpBtBtn) {
+      jumpBtBtn.addEventListener("click", () => {
+        const bs = state.stockData && state.stockData.best_strategy;
+        const strat = bs && bs.best ? bs.best.strategy : "sma_cross";
+        const rng = bs && ["1y", "3y", "5y"].includes(bs.range) ? bs.range : "1y";
+        openBacktestWithRule(strat, rng);
+      });
+    }
+  }
+
+  function openBacktestWithRule(strategy, range) {
+    $("btSymbol").value = state.symbol;
+    $("btStrategy").value = strategy;
+    if (["1y", "3y", "5y"].includes(range)) $("btRange").value = range;
+    $("btMode").value = "long_only";
+    switchTab("simulate");
+    switchSim("backtest");
+    runBacktest();
+  }
+
+  function renderBestStrategy(d) {
+    const card = $("bestStrategyCard");
+    const bs = d.best_strategy;
+    if (!bs || !bs.best) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    const b = bs.best;
+    const retCls = b.total_return_pct >= 0 ? "tone-bull" : "tone-bear";
+    const exCls = b.excess_return_pct >= 0 ? "tone-bull" : "tone-bear";
+    const sign = (v) => (v >= 0 ? "+" : "");
+
+    $("bestStrategySub").textContent = `${bs.range_label}（${bs.period_days}営業日）で5ルールを自動検証した結果の1位`;
+    const sigEl = $("bestStrategySignal");
+    sigEl.textContent = b.current_signal;
+    sigEl.className = `badge pill-${b.current_signal_tone}`;
+
+    $("bestStrategyHero").innerHTML = `
+      <div>
+        <div class="best-rule-name">1位：${esc(b.label)}</div>
+        <div class="best-rule-desc">${esc(b.desc)}</div>
+      </div>
+      <div class="best-rule-ret">
+        <div class="big num ${retCls}">${sign(b.total_return_pct)}${b.total_return_pct}%</div>
+        <div class="sub num">100万円 → ${fmtYen(b.final_equity)}</div>
+      </div>
+    `;
+
+    $("bestStrategyKpis").innerHTML = `
+      <div class="kpi-box">
+        <div class="kpi-lbl">バイ＆ホールド比</div>
+        <div class="kpi-val num ${exCls}" style="font-size:16px">${sign(b.excess_return_pct)}${b.excess_return_pct}%</div>
+        <div class="kpi-sub num">B&amp;H: ${sign(b.bh_return_pct)}${b.bh_return_pct}%</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">勝率 / 取引回数</div>
+        <div class="kpi-val num" style="font-size:16px">${b.win_rate_pct}%</div>
+        <div class="kpi-sub num">決済 ${b.num_trades}回 · PF ${b.profit_factor}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">最大ドローダウン</div>
+        <div class="kpi-val num tone-bear" style="font-size:16px">${b.max_drawdown_pct}%</div>
+        <div class="kpi-sub">最大下落幅</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">シャープレシオ</div>
+        <div class="kpi-val num" style="font-size:16px">${b.sharpe}</div>
+        <div class="kpi-sub">リスク効率</div>
+      </div>
+    `;
+
+    $("bestStrategyNote").textContent = `100万円運用・買いのみ・手数料0.1%（過去実績）`;
+
+    const listEl = $("allRulesList");
+    listEl.innerHTML = (bs.ranking || [])
+      .map((r) => {
+        const rc = r.total_return_pct >= 0 ? "tone-bull" : "tone-bear";
+        return `
+          <div class="rule-rank-row" data-strat="${esc(r.strategy)}" title="タップしてバックテスト実行">
+            <div class="rule-rank-left">
+              <span class="rank-num ${r.rank === 1 ? "top3" : ""} num" style="width:24px;height:24px;font-size:11.5px">${r.rank}</span>
+              <div>
+                <div style="font-size:12.5px;font-weight:700">${esc(r.label)}</div>
+                <div style="font-size:11px;color:var(--text-muted)">勝率 ${r.win_rate_pct}% · 最大DD ${r.max_drawdown_pct}% · Sharpe ${r.sharpe}</div>
+              </div>
+            </div>
+            <div class="rule-rank-right">
+              <div class="num ${rc}" style="font-size:13.5px;font-weight:800">${sign(r.total_return_pct)}${r.total_return_pct}%</div>
+              <div style="font-size:10.5px;color:var(--text-muted)">${esc(r.current_signal)}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const targetRange = ["1y", "3y", "5y"].includes(bs.range) ? bs.range : "1y";
+    listEl.querySelectorAll(".rule-rank-row").forEach((row) => {
+      row.addEventListener("click", () => openBacktestWithRule(row.dataset.strat, targetRange));
+    });
   }
 
   function renderTradeGuide(d) {
